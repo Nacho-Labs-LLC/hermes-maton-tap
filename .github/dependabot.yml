@@ -1,26 +1,53 @@
-# Baseline Dependabot config for active maintenance.
+# Related per-ecosystem batches; majors independent; security is not delayed by weekly schedule.
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: pip
+    directories:
+      - /
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "github-actions"
+      - dependencies
     commit-message:
-      prefix: "chore(actions)"
-      include: "scope"
-  - package-ecosystem: "pip"
-    directory: "/"
+      prefix: chore(deps)
+    groups:
+      related-nonmajor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+  - package-ecosystem: github-actions
+    directories:
+      - /
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
+      - dependencies
     commit-message:
-      prefix: "chore(deps)"
-      include: "scope"
+      prefix: chore(deps)
+    groups:
+      related-nonmajor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
