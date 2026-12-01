@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import urllib.parse
 
 import pytest
-from conftest import run_main
+from conftest import FakeJsonResponse, run_main
 
 
 @pytest.fixture
@@ -129,6 +130,56 @@ def test_list_events_include_past_skips_default_time_min(module, monkeypatch):
             },
         )
     ]
+
+
+@pytest.mark.parametrize("command", ["upcoming", "list-events"])
+@pytest.mark.parametrize(
+    ("options", "single_events", "order_by"),
+    [
+        ([], "true", "startTime"),
+        (["--no-single-events"], "false", None),
+        (["--order-by", "updated"], "true", "updated"),
+        (["--no-single-events", "--order-by", "updated"], "false", "updated"),
+        (["--query", "singleEvents=false"], "false", None),
+        (["--no-single-events", "--query", "singleEvents=true"], "true", "startTime"),
+        (["--no-single-events", "--query", "orderBy=updated"], "false", "updated"),
+        (["--order-by", "startTime", "--query", "orderBy=updated"], "true", "updated"),
+    ],
+)
+def test_list_ordering_uses_effective_single_events(
+    module, monkeypatch, command, options, single_events, order_by
+):
+    monkeypatch.setattr(module, "API_KEY", "test-token")
+    monkeypatch.setattr(module, "BASE_URL", "https://gateway.example")
+    monkeypatch.setattr(module, "utc_now_iso", lambda: "2026-06-05T12:34:56Z")
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append((request, timeout))
+        return FakeJsonResponse({"items": []})
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+
+    output = run_main(module, ["--connection", "conn-9", command, *options])
+
+    assert json.loads(output) == {"status": 200, "data": {"items": []}}
+    assert len(calls) == 1
+    request, timeout = calls[0]
+    url = urllib.parse.urlsplit(request.full_url)
+    assert request.get_method() == "GET"
+    assert url.scheme == "https"
+    assert url.netloc == "gateway.example"
+    assert url.path == "/google-calendar/calendar/v3/calendars/primary/events"
+    expected = {
+        "maxResults": ["10"],
+        "singleEvents": [single_events],
+        "timeMin": ["2026-06-05T12:34:56Z"],
+    }
+    if order_by is not None:
+        expected["orderBy"] = [order_by]
+    assert urllib.parse.parse_qs(url.query) == expected
+    assert request.get_header("Maton-connection") == "conn-9"
+    assert timeout == 60
 
 
 def test_create_event_builds_body_and_meet_query(module, monkeypatch, tmp_path):

@@ -79,6 +79,15 @@ Both `upcoming` and `list-events` call `GET /calendars/{calendarId}/events`.
 By default they inject `timeMin=<now in UTC>` when you did not provide `--time-min`, so the default user path shows current/near-future items instead of ancient recurring instances.
 Use `--include-past` when you intentionally want historical events with no auto-applied lower bound.
 
+By default, recurring events are expanded (`singleEvents=true`) and ordered by `startTime`.
+Use `--no-single-events` to list recurring series without expanding them; the helper then omits
+`orderBy` so Calendar uses its unspecified, stable default order. For modification-time ordering,
+use `--order-by updated`. Calendar only permits `--order-by startTime` when `singleEvents=true`
+([API reference](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)).
+The ordering default follows the effective `singleEvents` value after `--query` overrides.
+Explicit `--order-by` values are preserved, and `--query orderBy=...` takes precedence; callers
+using these escape hatches remain responsible for valid parameter combinations.
+
 Useful flags:
 
 ```bash
