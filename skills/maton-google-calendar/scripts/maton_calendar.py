@@ -180,8 +180,9 @@ def build_list_query(args: argparse.Namespace) -> dict[str, Any]:
     query: dict[str, Any] = {
         "maxResults": args.max_results,
         "singleEvents": str(args.single_events).lower(),
-        "orderBy": args.order_by,
     }
+    if args.order_by is not None:
+        query["orderBy"] = args.order_by
     if args.time_min:
         query["timeMin"] = args.time_min
     elif not args.include_past:
@@ -190,7 +191,11 @@ def build_list_query(args: argparse.Namespace) -> dict[str, Any]:
         query["timeMax"] = args.time_max
     if args.show_deleted:
         query["showDeleted"] = "true"
-    return deep_merge(query, parse_queries(args.query))
+    query = deep_merge(query, parse_queries(args.query))
+    # Calendar only supports startTime ordering for expanded single events.
+    if "orderBy" not in query and query["singleEvents"] == "true":
+        query["orderBy"] = "startTime"
+    return query
 
 
 def build_create_body(args: argparse.Namespace) -> dict[str, Any]:
@@ -262,7 +267,10 @@ def main() -> None:
         parser.add_argument("--include-past", action="store_true")
         parser.add_argument("--show-deleted", action="store_true")
         parser.add_argument("--single-events", action=argparse.BooleanOptionalAction, default=True)
-        parser.add_argument("--order-by", default="startTime")
+        parser.add_argument(
+            "--order-by",
+            help="Event ordering; defaults to startTime only when singleEvents is true.",
+        )
         add_query_args(parser)
         return parser
 
